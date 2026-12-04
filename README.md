@@ -2,7 +2,7 @@
 
 A small Claude Code configuration that gives each part of a coding task to the model suited to it: Sonnet searches the codebase, Opus writes the code, and Fable checks the plan and reviews the result in fresh context.
 
-It consists of three subagent definitions, a short `CLAUDE.md` section and one settings file. Nothing is installed and no code runs in your project.
+It consists of three subagent definitions, one short rules file and one settings file. Nothing is installed and no code runs in your project.
 
 ## How it works
 
@@ -38,9 +38,10 @@ The reasoning behind each rule, and token measurements from a test run, are in [
 | `.claude/agents/planner.md` | The planner subagent |
 | `.claude/agents/reviewer.md` | The reviewer subagent |
 | `.claude/settings.json` | Sets the main session to Opus at high effort for the project |
-| `CLAUDE.md` | The rules that tell the main session when to use each agent |
+| `.claude/rules/multi-model-workflow.md` | The rules that tell the main session when to use each agent |
 | `.claude/models.py` | Optional script that shows which model each agent used and how many tokens it consumed |
 | `.claude/solo.sh` | Optional script that runs a session with the workflow's subagents disabled, so the main model does their work |
+| `.claude/toggle_workflow.sh` | Optional script that switches the workflow off or on for every new session in a checkout |
 
 ## Requirements
 
@@ -54,12 +55,13 @@ The reasoning behind each rule, and token measurements from a test run, are in [
 Clone this repository, then run the following from the root of your own project, replacing `<clone>` with the path to the clone:
 
 ```sh
-mkdir -p .claude/agents
+mkdir -p .claude/agents .claude/rules
 cp <clone>/.claude/agents/*.md .claude/agents/
-cp <clone>/.claude/models.py .claude/
-cp <clone>/.claude/solo.sh .claude/
-cat <clone>/CLAUDE.md >> CLAUDE.md
+cp <clone>/.claude/rules/multi-model-workflow.md .claude/rules/
+cp <clone>/.claude/models.py <clone>/.claude/solo.sh <clone>/.claude/toggle_workflow.sh .claude/
 ```
+
+The rules live in their own file under `.claude/rules/`, which Claude Code loads at session start alongside `CLAUDE.md`. Your project's `CLAUDE.md` is left untouched.
 
 Then set the main model and its effort level. If your project has no `.claude/settings.json`, copy the one from this repository. If it has one, add these keys to it:
 
@@ -70,9 +72,13 @@ Then set the main model and its effort level. If your project has no `.claude/se
 }
 ```
 
-Restart Claude Code in the project. Subagents and settings are loaded when a session starts, so a running session will not see the new files.
+Commit the new files. `toggle_workflow.sh` restores the workflow from git, so it refuses to switch off until the agent files and the rules file are committed. If your project ignores `.claude/` in `.gitignore`, add exceptions for `.claude/agents/` and `.claude/rules/`.
 
-To use the workflow in every project, put the agent files in `~/.claude/agents/`, the rules in `~/.claude/CLAUDE.md`, and the two settings in `~/.claude/settings.json`. To run `solo.sh` from anywhere, copy it to a directory on your `PATH`.
+Restart Claude Code in the project. Subagents, rules and settings are loaded when a session starts, so a running session will not see the new files.
+
+**Upgrading from an earlier version**, which appended the rules to `CLAUDE.md`: copy the rules file as above and delete the "Multi-model workflow" section from your `CLAUDE.md`. Removing it is required. Otherwise the rules load twice, and switching the workflow off with `toggle_workflow.sh` removes the agents while `CLAUDE.md` still tells the model to use them.
+
+To use the workflow in every project, put the agent files in `~/.claude/agents/`, the rules file in `~/.claude/rules/`, and the two settings in `~/.claude/settings.json`. To run `solo.sh` from anywhere, copy it to a directory on your `PATH`. `toggle_workflow.sh` works only on files tracked in a project's git repository, so it does not apply to a global install.
 
 ## Check that it works
 
@@ -98,10 +104,10 @@ session e4381898
 
 ## Customise
 
-- **The trivial-change threshold** is one line in `CLAUDE.md`. Raise it if the reviewer runs on changes you consider routine; lower it if unreviewed changes cause problems.
+- **The trivial-change threshold** is one line in `.claude/rules/multi-model-workflow.md`. Raise it if the reviewer runs on changes you consider routine; lower it if unreviewed changes cause problems.
 - **Models** are the `model:` line in each agent file. Accepted values are `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit`.
 - **Effort** is set in two places: `effortLevel` in `.claude/settings.json` for the main session (`high`), and the `effort:` line in each agent file (`medium` for all three). The key names differ, and `effort` in `settings.json` is not read. Raise the reviewer's level if it misses bugs; its runs are short, so the extra cost is small. Not every model accepts every level, for example `xhigh`.
-- **Test commands.** Add your project's test, lint and type-check commands to `CLAUDE.md`. The main session and the reviewer both read that file, and a reviewer that can run the tests catches more than one that only reads the diff.
+- **Test commands.** Add your project's test, lint and type-check commands to `CLAUDE.md`. The main session and the reviewer both read it, and a reviewer that can run the tests catches more than one that only reads the diff.
 
 ## Run on a single model
 
@@ -127,9 +133,27 @@ To keep the workflow but run every agent on one model, override the agent files 
 CLAUDE_CODE_SUBAGENT_MODEL=opus CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 claude --model opus
 ```
 
+## Switch the workflow off
+
+`solo.sh` turns the workflow off for one session. To turn it off for every session until you turn it back on, run from anywhere in the project:
+
+```sh
+.claude/toggle_workflow.sh          # switch to the other state
+.claude/toggle_workflow.sh off      # or: on, status
+```
+
+Off deletes the three agent files and the rules file from the working tree and marks them `skip-worktree` in git, so `git status` stays clean and the deletion cannot be committed by accident. On clears the mark and restores the committed version with `git checkout`. Sessions started afterwards see the change; running sessions keep what they loaded at start.
+
+- **Nothing uncommitted is lost.** Off refuses, and changes nothing, while any of the four files is untracked or has staged or unstaged changes. Commit or discard the changes first.
+- **Git can bring a hidden file back.** A pull, merge, rebase or branch checkout that changes one of the files writes it back to disk while it is still hidden from `git status`. `status` then reports it as `drifted`. Run `off` to hide it again or `on` to switch fully on. Off refuses a drifted file whose content differs from git's copy.
+- **It affects one checkout.** The mark lives in that checkout's git index. Other clones and `git worktree` checkouts, including the ones Claude Code creates for worktree sessions, keep the workflow on.
+- **Seeing what is hidden.** `git ls-files -v .claude` marks hidden files with `S`.
+
+Use `solo.sh` for a single session and `toggle_workflow.sh` for longer stretches. In both cases the main model does the work the workflow agents would have done, and there is no independent review.
+
 ## Limitations
 
-- The rules in `CLAUDE.md` are instructions to the model, not enforcement. The main session decides when a change is trivial and when a search is broad enough to delegate.
+- The rules are instructions to the model, not enforcement. The main session decides when a change is trivial and when a search is broad enough to delegate.
 - In a small project the main session often does a search itself, as the rules tell it to. A missing `search` line in the script output is not a failure.
 - `.claude/models.py` reads Claude Code's session transcripts under `~/.claude/projects/`. That format is not a documented interface and may change between versions.
 - The token figures in this repository come from one small test session. They show where tokens went in that run; they are not a benchmark.

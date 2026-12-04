@@ -8,9 +8,9 @@ Spend the most capable model only where it changes the outcome, and keep the mai
 
 Three facts about Claude Code subagents drive most of the decisions:
 
-- A subagent starts with an empty context. It knows only its own system prompt, the project's `CLAUDE.md`, and the brief it is given.
+- A subagent starts with an empty context. It knows only its own system prompt, the project's `CLAUDE.md` and rules files, and the brief it is given.
 - Only the subagent's final report returns to the main session. Everything it read along the way stays out of the main context.
-- Every spawn has a fixed cost: the system prompt, the tool definitions and `CLAUDE.md` are loaded again each time.
+- Every spawn has a fixed cost: the system prompt, the tool definitions, `CLAUDE.md` and the rules files are loaded again each time.
 
 So a subagent pays off in two cases. One is when the work would otherwise fill the main context with material that is needed once, such as the output of a wide search. The other is when an independent read is worth more than a continuation, such as a review by a model that did not write the code.
 
@@ -50,7 +50,11 @@ So a subagent pays off in two cases. One is when the work would otherwise fill t
 
 **High effort for the main session, medium for the subagents.** The main session writes the code, so that is where the extra reasoning goes. The subagents get their value from the model they run on and from starting in fresh context, and each has a narrow job with a short report.
 
-**`CLAUDE.md` is short.** It is loaded into the main session and into every subagent spawn.
+**The rules are short.** They are loaded into the main session and into every subagent spawn.
+
+**The rules have their own file.** They live in `.claude/rules/multi-model-workflow.md` rather than in a section of `CLAUDE.md`. Installing the workflow then means copying files, not editing the project's `CLAUDE.md`, and switching it off means removing files, not cutting text out of a file that also holds other instructions.
+
+**The toggle uses git as its store.** `toggle_workflow.sh off` deletes the workflow files and marks them `skip-worktree`; `on` restores them from git. An earlier design moved the files to an ignored folder instead. In testing, a merge or `git reset --hard` that changed a hidden file wrote it back next to the stashed copy, `git clean -fdx` deleted the stash, and switching on could restore an outdated copy over a newer committed one. Restoring from git always gives the committed version. The cost is that off refuses until the files are committed and unmodified, which also guarantees that switching off never loses work.
 
 **No "show me a diff first" rule.** A rule that makes the model print each change in chat and wait for approval makes it write every edit twice. Claude Code's permission prompt already shows each edit as a diff before applying it, and plan mode covers larger work.
 

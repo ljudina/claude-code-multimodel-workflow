@@ -1,4 +1,4 @@
-## Multi-model workflow
+# Multi-model workflow
 
 The main session runs on Opus and writes the code. Three subagents support it: `search` (Sonnet), `planner` (Fable) and `reviewer` (Fable).
 

@@ -9,5 +9,5 @@ model="${1:-opus}"
 [ $# -gt 0 ] && shift
 
 exec claude --model "$model" --disallowedTools "Agent(planner),Agent(reviewer),Agent(search)" \
-  --append-system-prompt "Solo mode: the planner, reviewer and search subagents are disabled. Ignore the multi-model workflow rules in CLAUDE.md and do that search, planning and review yourself. Other subagents remain available as usual." \
+  --append-system-prompt "Solo mode: the planner, reviewer and search subagents are disabled. Ignore the multi-model workflow rules and do that search, planning and review yourself. Other subagents remain available as usual." \
   "$@"
