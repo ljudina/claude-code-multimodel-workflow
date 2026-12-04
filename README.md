@@ -48,7 +48,7 @@ The reasoning behind each rule, and token measurements from a test run, are in [
 - Claude Code. The setup was built and tested on version 2.1.319; it relies on the `fable` model alias, the `effort` field in subagent frontmatter and the `effortLevel` setting.
 - An account with access to Sonnet, Opus and Fable. Without Fable access, set `model: opus` in `planner.md` and `reviewer.md`.
 - A git repository in your project. The reviewer reads the change with `git diff`.
-- Python 3, only for the optional usage script.
+- Python 3, only for the optional usage script and for `toggle_workflow.sh`, which uses it to edit `.claude/settings.json`.
 
 ## Install in a project
 
@@ -72,7 +72,7 @@ Then set the main model and its effort level. If your project has no `.claude/se
 }
 ```
 
-Commit the new files. `toggle_workflow.sh` restores the workflow from git, so it refuses to switch off until the agent files and the rules file are committed. If your project ignores `.claude/` in `.gitignore`, add exceptions for `.claude/agents/` and `.claude/rules/`.
+Commit the new files, including `.claude/settings.json`. `toggle_workflow.sh` restores the workflow from git, so it refuses to switch off until the agent files and the rules file are committed. It leaves an untracked `settings.json` alone, so with that file uncommitted, off would keep the session on Opus. If your project ignores `.claude/` in `.gitignore`, add exceptions for `.claude/agents/`, `.claude/rules/` and `.claude/settings.json`.
 
 Restart Claude Code in the project. Subagents, rules and settings are loaded when a session starts, so a running session will not see the new files.
 
@@ -142,10 +142,13 @@ CLAUDE_CODE_SUBAGENT_MODEL=opus CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 claude --mode
 .claude/toggle_workflow.sh off      # or: on, status
 ```
 
-Off deletes the three agent files and the rules file from the working tree and marks them `skip-worktree` in git, so `git status` stays clean and the deletion cannot be committed by accident. On clears the mark and restores the committed version with `git checkout`. Sessions started afterwards see the change; running sessions keep what they loaded at start.
+Off deletes the three agent files and the rules file from the working tree, and removes the `model` and `effortLevel` keys from `.claude/settings.json` so your own default model and effort apply. It marks all of these `skip-worktree` in git, so `git status` stays clean and nothing can be committed by accident. On clears the mark and restores the committed versions with `git checkout`. Sessions started afterwards see the change; running sessions keep what they loaded at start.
 
-- **Nothing uncommitted is lost.** Off refuses, and changes nothing, while any of the four files is untracked or has staged or unstaged changes. Commit or discard the changes first.
-- **Git can bring a hidden file back.** A pull, merge, rebase or branch checkout that changes one of the files writes it back to disk while it is still hidden from `git status`. `status` then reports it as `drifted`. Run `off` to hide it again or `on` to switch fully on. Off refuses a drifted file whose content differs from git's copy.
+- **Nothing uncommitted is lost.** Off refuses, and changes nothing, while an agent or rules file is untracked, or while any of the files has staged or unstaged changes. Commit or discard the changes first.
+- **Settings edited while off are kept.** If you change `.claude/settings.json` while the workflow is off, for example to add a hook, `status` reports it as `edited` and off refuses. On puts the two keys back into your edited file, and your change then shows in `git status`. A value you set yourself for `model` or `effortLevel` is not overwritten.
+- **Pulls that change `settings.json` are refused while off.** Git sees the edited file as a local change it cannot show you: a pull, merge, rebase, checkout or `reset --hard` that changes `.claude/settings.json` stops with "Your local changes to the following files would be overwritten" (a reset says the entry is "not uptodate"), and `git stash` finds nothing to save. Run `on`, pull, then `off` again. `status` prints this hint while the settings are off.
+- **Projects that don't set the model are unaffected.** If `.claude/settings.json` is missing, untracked or sets neither key, the toggle leaves it alone.
+- **Git can bring a hidden agent or rules file back.** A pull, merge, rebase or branch checkout that changes one of them writes it back to disk while it is still hidden from `git status`. `status` then reports it as `drifted`. Run `off` to hide it again or `on` to switch fully on. Off refuses a drifted file whose content differs from git's copy.
 - **It affects one checkout.** The mark lives in that checkout's git index. Other clones and `git worktree` checkouts, including the ones Claude Code creates for worktree sessions, keep the workflow on.
 - **Seeing what is hidden.** `git ls-files -v .claude` marks hidden files with `S`.
 - **Shell prompts may disagree with git.** Prompts that read the repository without git, such as powerlevel10k with its default gitstatus backend, count the hidden files as deleted (for example `!4`) while `git status` is clean. In powerlevel10k, `typeset -g POWERLEVEL9K_DISABLE_GITSTATUS=true` in `~/.p10k.zsh` makes the prompt use git and agree with it, at some cost in speed.

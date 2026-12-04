@@ -93,9 +93,9 @@ Then switch the workflow off:
 git status --short
 ```
 
-Expected: `Multi-model workflow: off`, no output from `git status`, and no files in `.claude/agents/` or `.claude/rules/`. Start a new Claude Code session: `/agents` should not list `search`, `planner` or `reviewer`.
+Expected: `Multi-model workflow: off`, no output from `git status`, no files in `.claude/agents/` or `.claude/rules/`, and no `model` or `effortLevel` key in `.claude/settings.json`. Start a new Claude Code session: `/agents` should not list `search`, `planner` or `reviewer`, and the startup banner should show your own default model instead of saying it comes from `.claude/settings.json`.
 
-Switch it back on with `.claude/toggle_workflow.sh on`. The files return, `git status` is still clean, and a new session lists the three agents again.
+Switch it back on with `.claude/toggle_workflow.sh on`. The files and the two settings keys return, `git status` is still clean, and a new session lists the three agents again on Opus.
 
 To check the safety guard, add a line to `.claude/agents/search.md` and run `.claude/toggle_workflow.sh off`. It should refuse and leave the file as it is. Undo the edit with `git checkout -- .claude/agents/search.md`.
 
@@ -117,7 +117,7 @@ Run it from the project root. It finds the transcripts by the current directory.
 | Symptom | Cause and fix |
 |---|---|
 | `/agents` does not list the three agents | The session started before the files were added, or the workflow is switched off. Run `.claude/toggle_workflow.sh status`, then restart Claude Code in the project folder. |
-| The main session is not on Opus | `.claude/settings.json` is missing from the project root, or the model was changed with `/model` during the session. |
+| The main session is not on Opus | `.claude/settings.json` is missing from the project root, the workflow is switched off (`toggle_workflow.sh status`), or the model was changed with `/model` during the session. |
 | The main session is not at high effort | The key in `.claude/settings.json` must be `effortLevel`, not `effort`. `/effort` also changes the level and saves it to your user settings. |
 | No `planner` or `reviewer` line after a multi-file task | Check that `.claude/rules/multi-model-workflow.md` is in the project and that `toggle_workflow.sh status` says `on`, then restart. Rules are read when the session starts. |
 | `toggle_workflow.sh off` says a file is not committed yet | Commit the agent files and the rules file. The script restores them from git, so it will not hide files git has no copy of. |
