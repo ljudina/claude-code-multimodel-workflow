@@ -148,6 +148,7 @@ Off deletes the three agent files and the rules file from the working tree and m
 - **Git can bring a hidden file back.** A pull, merge, rebase or branch checkout that changes one of the files writes it back to disk while it is still hidden from `git status`. `status` then reports it as `drifted`. Run `off` to hide it again or `on` to switch fully on. Off refuses a drifted file whose content differs from git's copy.
 - **It affects one checkout.** The mark lives in that checkout's git index. Other clones and `git worktree` checkouts, including the ones Claude Code creates for worktree sessions, keep the workflow on.
 - **Seeing what is hidden.** `git ls-files -v .claude` marks hidden files with `S`.
+- **Shell prompts may disagree with git.** Prompts that read the repository without git, such as powerlevel10k with its default gitstatus backend, count the hidden files as deleted (for example `!4`) while `git status` is clean. In powerlevel10k, `typeset -g POWERLEVEL9K_DISABLE_GITSTATUS=true` in `~/.p10k.zsh` makes the prompt use git and agree with it, at some cost in speed.
 
 Use `solo.sh` for a single session and `toggle_workflow.sh` for longer stretches. In both cases the main model does the work the workflow agents would have done, and there is no independent review.
 
